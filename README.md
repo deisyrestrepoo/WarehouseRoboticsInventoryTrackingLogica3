@@ -106,6 +106,7 @@ WarehouseRoboticsInventoryTrackingLogica3/
 ├── dashboard_unit2.py     # dashboard de la Unidad 2
 ├── dashboard_unit3.py     # dashboard de la Unidad 3
 ├── dashboard_unit4.py     # dashboard de la Unidad 4
+├── dashboard_unit5.py     # dashboard de la Unidad 5 (Panel I y Panel J)
 ├── dashboard_unit4_benchmark.py # ejecutor aislado del benchmark paralelo
 ├── main.py                # selector de dashboards
 ├── tests/                 # pruebas unitarias (python -m unittest discover -s tests)
@@ -680,6 +681,7 @@ calcular el speedup `S_P = T_1/T_P` y la eficiencia `E_P = S_P/P`.
 | Task 2 — Cosine LSH with Random Hyperplanes | `unit5/CosineLSH.py` | `python unit5/CosineLSH.py` |
 | Task 3 — Shingling: Anchor-based Shingles | `unit5/AnchorShingles.py` | `python unit5/AnchorShingles.py` |
 | Task 4 — MinHash + Banding: Threshold Design | `unit5/MinHashBanding.py` | `python unit5/MinHashBanding.py` |
+| Task 5 — Comparación de vecinos | `unit5/NeighborComparison.py` | `python unit5/NeighborComparison.py` |
 
 La Task 1 compara **Jaccard, coseno, L1 y L2** (y la similitud LCS) sobre 1.000 chunks de robot con
 clusters plantados, representados como conjunto y como vector, y revisa si las distancias se
@@ -833,7 +835,58 @@ con un Pool de 2 procesos, como el runner de `unit4/ParallelEfficiency.py`.
   (6,4 %) y recall 0,968, pero en s = 0,6 exacto solo garantiza 80 %.
 - **Tests:** `python -m unittest tests.test_minhash_banding -v` (12 pruebas).
 
-*(pendiente — comandos de las demás tareas de `unit5/`)*
+La Task 5 compara vecinos de los **mismos 1.000 chunks** de `data/chunks.json`, sin regenerarlos.
+MinHash usa shingles consecutivos de 3 bins, 100 hashes y 25 bandas de 4 filas; coseno usa
+128 hiperplanos, 16 bandas de 8 bits y el vector de 101 dimensiones (100 bins y
+`avg_quantity` estandarizado, sin `low_stock_frac`). Una variante usa solo los 100 bins.
+LCS se calcula únicamente sobre la unión de candidatos MinHash y coseno de 101 dimensiones.
+Se ordena por similitud exacta y, ante empates, por `chunk_id`.
+
+- **Candidatos insuficientes:** 227 chunks tienen menos de cinco candidatos MinHash: 100,
+  36, 40, 31 y 20 tienen respectivamente 0, 1, 2, 3 y 4. Por decisión explícita, se
+  guardan de cero a cinco vecinos, sin completar con chunks fuera del índice.
+  En `data/chunks_neighbors.json` se incluyen las firmas y los vectores originales.
+- **50 consultas** sin reemplazo (semilla 42): overlap@5 Jaccard–coseno **0,108**,
+  Jaccard–LCS **0,500**, coseno–LCS **0,200**; coseno–coseno solo bins **0,136**.
+  Precisión@5 frente al cluster plantado: Jaccard **0,856**, coseno **0,992**,
+  LCS **1,000** y coseno solo bins **1,000**. El denominador es siempre cinco:
+  las posiciones faltantes cuentan como no acertadas; no es la precisión condicionada
+  a los vecinos disponibles.
+- **Desacuerdos:** por consulta, en promedio 2,36 vecinos Jaccard no fueron candidatos
+  de coseno y 3,32 vecinos coseno no fueron candidatos MinHash. Por ejemplo, en
+  `chunk_163` el overlap Jaccard–coseno es 0; cuatro vecinos Jaccard no son candidatos
+  coseno y los cinco vecinos coseno no son candidatos MinHash. Los métodos miden
+  propiedades distintas (shingles, ángulo o subsecuencia); además, la cantidad
+  estandarizada influye en el coseno de 101 dimensiones y cambia tanto los candidatos
+  como el orden frente a la variante solo bins.
+- **Validación de (25, 4) en `chunks.json`:** 10.435 candidatos de 499.500 pares;
+  802 pares tienen Jaccard ≥ 0,6 y se recuperan 794: precisión 0,0761 y recall 0,9900.
+  Hay 91 pares con s ≥ 0,8 y ningún falso negativo en ellos. No son los resultados
+  de la Task 4, que usa otro generador de chunks.
+- **Prueba de resultado:** por consulta se compara la media de diferencias absolutas de
+  `low_stock_frac` con cinco vecinos contra la media de 200 sorteos de cinco chunks al
+  azar (semilla 43, sin la consulta y sin reemplazo dentro de cada sorteo). La diferencia
+  pareada es vecinos menos azar; el error estándar es la desviación muestral de esas
+  diferencias dividida por √n. Solo entran consultas con cinco vecinos:
+
+  | Método | n | Vecinos | Azar | Diferencia | Error estándar | Vecinos más cerca |
+  | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+  | Jaccard | 41 | 0,07049 | 0,07087 | −0,00038 | 0,00359 | 43,9 % |
+  | Coseno 101 | 50 | 0,04908 | 0,06945 | −0,02036 | 0,00394 | 80,0 % |
+  | LCS | 50 | 0,06616 | 0,06945 | −0,00328 | 0,00243 | 54,0 % |
+  | Coseno solo bins | 50 | 0,06784 | 0,06945 | −0,00161 | 0,00293 | 56,0 % |
+
+  Para Jaccard, LCS y solo bins no se observa una diferencia clara frente a su error
+  estándar; esto es compatible con que el stock dependa del SKU y no del patrón de bins,
+  no demuestra ausencia de efecto. Coseno 101 sí presenta una diferencia observada:
+  conserva `avg_quantity`, relacionada con la definición de bajo stock, por lo que
+  no demuestra que la ruta prediga stock y puede haber información indirecta del
+  resultado. Las consultas se solapan en vecinos: el error estándar es descriptivo,
+  no una garantía de independencia ni una prueba causal.
+- **Funciones:** `IndiceVecinos`, `vecinos_top5`, `analizar`, `validar_br_en_chunks`
+  y `guardar_vecinos`. Para regenerar solo el derivado:
+  `python -c "from unit5.NeighborComparison import guardar_vecinos; guardar_vecinos()"`.
+- **Pruebas:** `python -m unittest discover -s tests`.
 
 
 ## Ejecutar el dashboard
@@ -899,7 +952,25 @@ y el cluster más frecuente entre sus scans en bajo stock. El cluster es de los 
 no del bin; los empates se muestran juntos. El primer scan de cada robot no es una
 llegada, y las fracciones por nodo están redondeadas a cuatro decimales.
 
-Selector que reúne los cuatro dashboards en un solo lugar, con un menú en la barra lateral:
+Dashboard de la Unit 5 (Panel I y Panel J):
+
+```bash
+streamlit run dashboard_unit5.py
+```
+
+El Panel I permite elegir un `chunk_id`, ver su secuencia y comparar hasta cinco vecinos
+por MinHash/Jaccard, coseno de 101 dimensiones y LCS sobre la unión de candidatos. Muestra
+scores, cluster, bins compartidos, candidatos examinados, ahorro y overlap@5. Si hay menos
+de cinco candidatos se muestra un aviso y no se completan con otros chunks.
+
+El Panel J muestra las opciones de bandas, la curva teórica y los resultados empíricos del
+conjunto propio de Task 4; además valida el umbral sobre `chunks.json` y presenta la prueba
+pareada de bajo stock, incluida la variante de coseno solo bins. Los dos conjuntos se
+identifican por separado. La primera ejecución puede tardar; los índices y resultados se
+guardan en caché, invalidada al cambiar el contenido de `chunks.json`. Los paneles existentes
+se conservan; G y H no están implementados en el repositorio.
+
+Selector que reúne los cinco dashboards en un solo lugar, con un menú en la barra lateral:
 
 ```bash
 streamlit run main.py
@@ -946,6 +1017,8 @@ comparación teórica vs. empírica, capturas del dashboard y conclusiones)*
   - [x] Task 2 — Cosine LSH with Random Hyperplanes
   - [x] Task 3 — Shingling: Anchor-based Shingles
   - [x] Task 4 — MinHash + Banding: Threshold Design
+  - [x] Task 5 — Comparación de vecinos
+  - [x] Task 6 — Dashboard
 - [ ] Dashboards
   - [x] Unit 1 — Panel A
   - [x] Unit 1 — Panel B
@@ -955,5 +1028,6 @@ comparación teórica vs. empírica, capturas del dashboard y conclusiones)*
   - [x] Unit 3 — Panel A
   - [x] Unit 3 — Panel D
   - [x] Unit 4 — Panel E y Panel F
+  - [x] Unit 5 — Panel I y Panel J
   - [x] Selector `main.py`
 - [ ] Informe
