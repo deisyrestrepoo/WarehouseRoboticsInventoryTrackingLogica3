@@ -10,6 +10,15 @@ class TestDashboardUnit5(unittest.TestCase):
         app = AppTest.from_file(str(ruta), default_timeout=120).run()
         self.assertFalse(app.exception)
         self.assertEqual(len(app.tabs), 3)
+        self.assertTrue(any("Panel J" in titulo.value for titulo in app.subheader))
+        metricas = {m.label: m.value for m in app.metric}
+        self.assertIn("Pares candidatos Task 4", metricas)
+        self.assertIn("Pares candidatos comunes", metricas)
+        self.assertIn("10,435", metricas["Pares candidatos comunes"])
+        tablas_outcome = [t.value for t in app.dataframe if "Diferencia pareada" in t.value.columns]
+        self.assertEqual(len(tablas_outcome), 1)
+        self.assertEqual(len(tablas_outcome[0]), 4)
+        self.assertEqual(tablas_outcome[0].iloc[0]["Consultas"], 41)
         self.assertEqual(app.selectbox[0].value, "chunk_0")
         app.selectbox[0].select("chunk_11").run(timeout=120)
         self.assertFalse(app.exception)
