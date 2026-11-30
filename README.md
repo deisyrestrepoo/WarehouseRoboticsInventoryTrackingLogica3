@@ -4,10 +4,22 @@ Práctica de Lógica y Representación 3 — Grupo 9.
 
 Sistema simulado de robots que escanean bins de inventario en un almacén.
 Incluye la Unidad 1 (análisis batch: algoritmos aleatorizados, hashing y
-probabilidad), la Unidad 2 (procesamiento de streams: Bloom filter,
-Flajolet-Martin y momentos de frecuencia) y la Unidad 3 (cadenas de Markov
-sobre el grafo de movimientos de los robots: clasificación de estados,
-distribución estacionaria, PageRank, random walk y 2-SAT).
+probabilidad), la Unidad 2 (procesamiento de streams), la Unidad 3 (cadenas
+de Markov sobre el grafo de movimientos), la Unidad 4 (MapReduce y
+paralelismo) y la Unidad 5 (similitud y búsqueda de vecinos).
+
+## Contenido
+
+- [Integrantes](#integrantes)
+- [Requisitos](#requisitos)
+- [Instalación](#instalación)
+- [Generar el dataset](#generar-el-dataset)
+- [Estructura del proyecto](#estructura-del-proyecto)
+- [Ejecutar las tareas](#ejecutar-las-tareas): [Unit 1](#tareas-unit-1) · [Unit 2](#tareas-unit-2) · [Unit 3](#tareas-unit-3) · [Unit 4](#tareas-unit-4) · [Unit 5](#tareas-unit-5)
+- [Ejecutar el dashboard](#ejecutar-el-dashboard): [Unit 1](#dashboard-unit-1) · [Unit 2](#dashboard-unit-2) · [Unit 3](#dashboard-unit-3) · [Unit 4](#dashboard-unit-4) · [Unit 5](#dashboard-unit-5) · [Selector](#selector-de-dashboards)
+- [Trazabilidad](#trazabilidad)
+- [Informe](#informe)
+- [Estado del proyecto](#estado-del-proyecto)
 
 ## Integrantes
 
@@ -118,6 +130,7 @@ WarehouseRoboticsInventoryTrackingLogica3/
 
 Cada tarea se puede correr por separado desde la raíz del proyecto.
 
+<a id="tareas-unit-1"></a>
 **Unit 1**
 
 | Tarea | Archivo | Comando |
@@ -239,6 +252,7 @@ scans con `is_low_stock` y `p̂` es la fracción en una muestra uniforme de `n` 
   `muestra_minima`, `probabilidad_empirica` y `analisis`.
 - **Pruebas:** `python -m unittest tests.test_probability_analysis -v`
 
+<a id="tareas-unit-2"></a>
 **Unit 2**
 
 | Tarea | Archivo | Comando |
@@ -321,6 +335,7 @@ todo el stream; aquí se cuenta todo con precisión porque solo hay 100 bins).
 
 *(pendiente — comandos de las demás tareas de `unit2/`)*
 
+<a id="tareas-unit-3"></a>
 **Unit 3**
 
 | Tarea | Archivo | Comando |
@@ -457,6 +472,7 @@ fuertemente conexas). Cada bin candidato `b` aporta dos variables: `R_b` (se des
 
 *(pendiente — comandos de las demás tareas de `unit3/`)*
 
+<a id="tareas-unit-4"></a>
 **Unit 4**
 
 | Tarea | Archivo | Comando |
@@ -673,6 +689,7 @@ calcular el speedup `S_P = T_1/T_P` y la eficiencia `E_P = S_P/P`.
 *(pendiente — comandos de las demás tareas de `unit4/`)*
 
 
+<a id="tareas-unit-5"></a>
 **Unit 5**
 
 | Tarea | Archivo | Comando |
@@ -891,6 +908,7 @@ Se ordena por similitud exacta y, ante empates, por `chunk_id`.
 
 ## Ejecutar el dashboard
 
+<a id="dashboard-unit-1"></a>
 Dashboard de la Unit 1 (Panel A, Panel B y Panel C):
 
 ```bash
@@ -906,6 +924,7 @@ muestra los SKUs cuyo último scan está en bajo stock (SKU, bin y cantidad), or
 urgencia (menor cantidad primero y, a igual cantidad, el scan más reciente). Además permite
 consultar el historial de un SKU con el índice de hash universal de la Task 3.
 
+<a id="dashboard-unit-2"></a>
 Dashboard de la Unit 2 (Panel A, Panel B y Panel C completos):
 
 ```bash
@@ -919,6 +938,7 @@ de hash, el error relativo en cada punto y la memoria que usa. El Panel C es un 
 alertas de bajo stock en vivo, ordenado por urgencia, con un slider para moverse por el stream,
 más las métricas F0/F1/F2 (Task 5) y el top 10 de bins con más tráfico, calculados sobre los mismos scans que muestra el slider.
 
+<a id="dashboard-unit-3"></a>
 Dashboard de la Unit 3 (Panel A y Panel D):
 
 ```bash
@@ -934,6 +954,7 @@ contra el ranking por conteo crudo de scans por bin: métricas de convergencia y
 gráfico de todos los bins (peso por conteo contra peso por PageRank, coloreado por bajo stock) y una
 tabla completa con filtro de bins sobre la tasa global de bajo stock.
 
+<a id="dashboard-unit-4"></a>
 Dashboard de la Unit 4 (Panel E y Panel F):
 
 ```bash
@@ -952,6 +973,7 @@ y el cluster más frecuente entre sus scans en bajo stock. El cluster es de los 
 no del bin; los empates se muestran juntos. El primer scan de cada robot no es una
 llegada, y las fracciones por nodo están redondeadas a cuatro decimales.
 
+<a id="dashboard-unit-5"></a>
 Dashboard de la Unit 5 (Panel I y Panel J):
 
 ```bash
@@ -970,11 +992,18 @@ identifican por separado. La primera ejecución puede tardar; los índices y res
 guardan en caché, invalidada al cambiar el contenido de `chunks.json`. Los paneles existentes
 se conservan; G y H no están implementados en el repositorio.
 
+<a id="selector-de-dashboards"></a>
 Selector que reúne los cinco dashboards en un solo lugar, con un menú en la barra lateral:
 
 ```bash
 streamlit run main.py
 ```
+
+## Trazabilidad
+
+- [Unit 4: dashboard y pruebas](TRAZABILIDAD_UNIT4.md)
+- [Unit 5: Tasks 5 y 6](docs/TRAZABILIDAD_UNIT5.md)
+- [Integración de Units 4 y 5](docs/INTEGRACION_UNIT4_UNIT5.md)
 
 ## Informe
 
@@ -1005,21 +1034,21 @@ comparación teórica vs. empírica, capturas del dashboard y conclusiones)*
   - [x] Task 4 — Random Walk
   - [x] Task 5 — Randomized 2-SAT
   - [X] Task 6 - Dashboard
-- [ ] Unit 4 — tareas
+- [x] Unit 4 — tareas
   - [x] Task 1 — MapReduce Pipeline
   - [x] Task 2 — MapReduce Algorithm
   - [x] Task 3 — Cost Analysis
   - [x] Task 4 — Reducer Size & Replication Rate
   - [x] Task 5 — Parallel Efficiency
   - [x] Task 6 — Dashboard
-- [ ] Unit 5 — tareas
+- [x] Unit 5 — tareas
   - [x] Task 1 — Distance Measures
   - [x] Task 2 — Cosine LSH with Random Hyperplanes
   - [x] Task 3 — Shingling: Anchor-based Shingles
   - [x] Task 4 — MinHash + Banding: Threshold Design
   - [x] Task 5 — Comparación de vecinos
   - [x] Task 6 — Dashboard
-- [ ] Dashboards
+- [x] Dashboards
   - [x] Unit 1 — Panel A
   - [x] Unit 1 — Panel B
   - [x] Unit 1 — Panel C
