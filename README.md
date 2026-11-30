@@ -105,6 +105,8 @@ WarehouseRoboticsInventoryTrackingLogica3/
 ├── dashboard_unit1.py     # dashboard de la Unidad 1
 ├── dashboard_unit2.py     # dashboard de la Unidad 2
 ├── dashboard_unit3.py     # dashboard de la Unidad 3
+├── dashboard_unit4.py     # dashboard de la Unidad 4
+├── dashboard_unit4_benchmark.py # ejecutor aislado del benchmark paralelo
 ├── main.py                # selector de dashboards
 ├── tests/                 # pruebas unitarias (python -m unittest discover -s tests)
 ├── requirements.txt
@@ -879,7 +881,25 @@ contra el ranking por conteo crudo de scans por bin: métricas de convergencia y
 gráfico de todos los bins (peso por conteo contra peso por PageRank, coloreado por bajo stock) y una
 tabla completa con filtro de bins sobre la tasa global de bajo stock.
 
-Selector que reúne los tres dashboards en un solo lugar, con un menú en la barra lateral:
+Dashboard de la Unit 4 (Panel E y Panel F):
+
+```bash
+streamlit run dashboard_unit4.py
+```
+
+El Panel E mide speedup y eficiencia con 1, 2, 4 y 8 workers sobre 1x y 20x datos
+repetidos; compara el shuffle con y sin combiner en registros o KiB sobre 1x, 2x y 4x
+datos generados. Son experimentos distintos. La primera medición puede tardar y se
+guarda en caché; los tiempos dependen del equipo. El benchmark se ejecuta en un
+subproceso para aislar los workers en Windows.
+
+El Panel F ordena bins por movimientos entrantes y superpone la fracción de bajo stock
+al llegar. La tabla incluye todos los bins cuya fracción supera la tasa global de scans
+y el cluster más frecuente entre sus scans en bajo stock. El cluster es de los SKU,
+no del bin; los empates se muestran juntos. El primer scan de cada robot no es una
+llegada, y las fracciones por nodo están redondeadas a cuatro decimales.
+
+Selector que reúne los cuatro dashboards en un solo lugar, con un menú en la barra lateral:
 
 ```bash
 streamlit run main.py
@@ -920,7 +940,7 @@ comparación teórica vs. empírica, capturas del dashboard y conclusiones)*
   - [x] Task 3 — Cost Analysis
   - [x] Task 4 — Reducer Size & Replication Rate
   - [x] Task 5 — Parallel Efficiency
-  - [ ] Demás tareas
+  - [x] Task 6 — Dashboard
 - [ ] Unit 5 — tareas
   - [x] Task 1 — Distance Measures
   - [x] Task 2 — Cosine LSH with Random Hyperplanes
@@ -934,5 +954,6 @@ comparación teórica vs. empírica, capturas del dashboard y conclusiones)*
   - [x] Unit 2 — Panel C
   - [x] Unit 3 — Panel A
   - [x] Unit 3 — Panel D
+  - [x] Unit 4 — Panel E y Panel F
   - [x] Selector `main.py`
 - [ ] Informe
