@@ -106,6 +106,7 @@ WarehouseRoboticsInventoryTrackingLogica3/
 ├── dashboard_unit2.py     # dashboard de la Unidad 2
 ├── dashboard_unit3.py     # dashboard de la Unidad 3
 ├── dashboard_unit4.py     # dashboard de la Unidad 4
+├── dashboard_unit5.py     # dashboard de la Unidad 5 (Panel I y Panel J)
 ├── dashboard_unit4_benchmark.py # ejecutor aislado del benchmark paralelo
 ├── main.py                # selector de dashboards
 ├── tests/                 # pruebas unitarias (python -m unittest discover -s tests)
@@ -951,7 +952,25 @@ y el cluster más frecuente entre sus scans en bajo stock. El cluster es de los 
 no del bin; los empates se muestran juntos. El primer scan de cada robot no es una
 llegada, y las fracciones por nodo están redondeadas a cuatro decimales.
 
-Selector que reúne los cuatro dashboards en un solo lugar, con un menú en la barra lateral:
+Dashboard de la Unit 5 (Panel I y Panel J):
+
+```bash
+streamlit run dashboard_unit5.py
+```
+
+El Panel I permite elegir un `chunk_id`, ver su secuencia y comparar hasta cinco vecinos
+por MinHash/Jaccard, coseno de 101 dimensiones y LCS sobre la unión de candidatos. Muestra
+scores, cluster, bins compartidos, candidatos examinados, ahorro y overlap@5. Si hay menos
+de cinco candidatos se muestra un aviso y no se completan con otros chunks.
+
+El Panel J muestra las opciones de bandas, la curva teórica y los resultados empíricos del
+conjunto propio de Task 4; además valida el umbral sobre `chunks.json` y presenta la prueba
+pareada de bajo stock, incluida la variante de coseno solo bins. Los dos conjuntos se
+identifican por separado. La primera ejecución puede tardar; los índices y resultados se
+guardan en caché, invalidada al cambiar el contenido de `chunks.json`. Los paneles existentes
+se conservan; G y H no están implementados en el repositorio.
+
+Selector que reúne los cinco dashboards en un solo lugar, con un menú en la barra lateral:
 
 ```bash
 streamlit run main.py
@@ -998,6 +1017,8 @@ comparación teórica vs. empírica, capturas del dashboard y conclusiones)*
   - [x] Task 2 — Cosine LSH with Random Hyperplanes
   - [x] Task 3 — Shingling: Anchor-based Shingles
   - [x] Task 4 — MinHash + Banding: Threshold Design
+  - [x] Task 5 — Comparación de vecinos
+  - [x] Task 6 — Dashboard
 - [ ] Dashboards
   - [x] Unit 1 — Panel A
   - [x] Unit 1 — Panel B
@@ -1007,5 +1028,6 @@ comparación teórica vs. empírica, capturas del dashboard y conclusiones)*
   - [x] Unit 3 — Panel A
   - [x] Unit 3 — Panel D
   - [x] Unit 4 — Panel E y Panel F
+  - [x] Unit 5 — Panel I y Panel J
   - [x] Selector `main.py`
 - [ ] Informe
