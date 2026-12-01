@@ -4,10 +4,22 @@ Práctica de Lógica y Representación 3 — Grupo 9.
 
 Sistema simulado de robots que escanean bins de inventario en un almacén.
 Incluye la Unidad 1 (análisis batch: algoritmos aleatorizados, hashing y
-probabilidad), la Unidad 2 (procesamiento de streams: Bloom filter,
-Flajolet-Martin y momentos de frecuencia) y la Unidad 3 (cadenas de Markov
-sobre el grafo de movimientos de los robots: clasificación de estados,
-distribución estacionaria, PageRank, random walk y 2-SAT).
+probabilidad), la Unidad 2 (procesamiento de streams), la Unidad 3 (cadenas
+de Markov sobre el grafo de movimientos), la Unidad 4 (MapReduce y
+paralelismo) y la Unidad 5 (similitud y búsqueda de vecinos).
+
+## Contenido
+
+- [Integrantes](#integrantes)
+- [Requisitos](#requisitos)
+- [Instalación](#instalación)
+- [Generar el dataset](#generar-el-dataset)
+- [Estructura del proyecto](#estructura-del-proyecto)
+- [Ejecutar las tareas](#ejecutar-las-tareas): [Unit 1](#tareas-unit-1) · [Unit 2](#tareas-unit-2) · [Unit 3](#tareas-unit-3) · [Unit 4](#tareas-unit-4) · [Unit 5](#tareas-unit-5)
+- [Ejecutar el dashboard](#ejecutar-el-dashboard): [Unit 1](#dashboard-unit-1) · [Unit 2](#dashboard-unit-2) · [Unit 3](#dashboard-unit-3) · [Unit 4](#dashboard-unit-4) · [Unit 5](#dashboard-unit-5) · [Selector](#selector-de-dashboards)
+- [Trazabilidad](#trazabilidad)
+- [Informe](#informe)
+- [Estado del proyecto](#estado-del-proyecto)
 
 ## Integrantes
 
@@ -105,6 +117,9 @@ WarehouseRoboticsInventoryTrackingLogica3/
 ├── dashboard_unit1.py     # dashboard de la Unidad 1
 ├── dashboard_unit2.py     # dashboard de la Unidad 2
 ├── dashboard_unit3.py     # dashboard de la Unidad 3
+├── dashboard_unit4.py     # dashboard de la Unidad 4
+├── dashboard_unit5.py     # dashboard de la Unidad 5 (Panel I y Panel J)
+├── dashboard_unit4_benchmark.py # ejecutor aislado del benchmark paralelo
 ├── main.py                # selector de dashboards
 ├── tests/                 # pruebas unitarias (python -m unittest discover -s tests)
 ├── requirements.txt
@@ -115,6 +130,7 @@ WarehouseRoboticsInventoryTrackingLogica3/
 
 Cada tarea se puede correr por separado desde la raíz del proyecto.
 
+<a id="tareas-unit-1"></a>
 **Unit 1**
 
 | Tarea | Archivo | Comando |
@@ -236,6 +252,7 @@ scans con `is_low_stock` y `p̂` es la fracción en una muestra uniforme de `n` 
   `muestra_minima`, `probabilidad_empirica` y `analisis`.
 - **Pruebas:** `python -m unittest tests.test_probability_analysis -v`
 
+<a id="tareas-unit-2"></a>
 **Unit 2**
 
 | Tarea | Archivo | Comando |
@@ -318,6 +335,7 @@ todo el stream; aquí se cuenta todo con precisión porque solo hay 100 bins).
 
 *(pendiente — comandos de las demás tareas de `unit2/`)*
 
+<a id="tareas-unit-3"></a>
 **Unit 3**
 
 | Tarea | Archivo | Comando |
@@ -452,14 +470,16 @@ fuertemente conexas). Cada bin candidato `b` aporta dos variables: `R_b` (se des
 - **Pruebas:** `python -m unittest tests.test_randomized_2sat -v`
 
 
-*(pendiente — comandos de las demás tareas de `unit3/`)*
-
+<a id="tareas-unit-4"></a>
 **Unit 4**
 
 | Tarea | Archivo | Comando |
 | --- | --- | --- |
 | Task 1 — MapReduce Pipeline | `unit4/MapReducePipeline.py` | `python unit4/MapReducePipeline.py` |
+| Task 2 — MapReduce Algorithm | `unit4/MapReduceAlgorithm.py` | `python unit4/MapReduceAlgorithm.py` |
 | Task 3 — Cost Analysis | `unit4/CostAnalysis.py` | `python unit4/CostAnalysis.py` |
+| Task 4 — Reducer Size & Replication Rate | `unit4/ReducerSizeReplication.py` | `python unit4/ReducerSizeReplication.py` |
+| Task 5 — Parallel Efficiency | `unit4/ParallelEfficiency.py` | `python unit4/ParallelEfficiency.py` |
 
 La Task 1 construye el resumen por bin (nodo) con dos jobs de MapReduce, y corre el Map en
 paralelo sobre fragmentos del dataset.
@@ -492,6 +512,35 @@ paralelo sobre fragmentos del dataset.
 - **Funciones reutilizables:** `ejecutar_pipeline`, `job1`, `job2`, `validar_contra_unit3`,
   `obtener_nodos`.
 - **Pruebas:** `python -m unittest tests.test_mapreduce_pipeline -v` (30 pruebas).
+
+La Task 2 agrupa los SKUs en **k=3 clusters** (S12 — K-Means) sobre tres características
+calculadas con un job de MapReduce sobre los scans crudos: `avg_quantity`, `low_stock_frac` y
+`scan_count` por SKU. Cada iteración de K-Means se escribe a su vez como un Map (asignar cada
+SKU al centroide más cercano) + un Reduce (promediar los puntos de cada cluster).
+
+- **Job 1 (agregar por SKU):** Map emite `(sku, (quantity, is_low_stock, 1))` por cada scan;
+  Reduce junta por SKU y calcula los tres promedios/conteos.
+- **Por qué estandarizar:** `scan_count` va de 1 a 188 (muy sesgado, como el tráfico de bins
+  de la Unidad 3), `avg_quantity` de 0 a 52 y `low_stock_frac` de 0 a 1 — en escalas muy
+  distintas. Sin estandarizar (z-score), la distancia euclidiana la domina casi por completo
+  `scan_count` y K-Means termina agrupando solo por eso.
+- **Sensible al punto de partida:** con una sola corrida, semillas distintas daban resultados
+  distintos — algunas encontraban el grupo pequeño de SKUs de altísima rotación, otras lo
+  disolvían dentro de un cluster más grande. Por eso se corre K-Means 10 veces con semillas
+  distintas y se usa la de menor inercia (WCSS), la práctica estándar. Con 10 reinicios el
+  resultado quedó idéntico sin importar la semilla de arranque.
+- **Etiquetas de negocio:** no se asignan por un índice fijo (el orden de los clusters que da
+  K-Means es arbitrario), sino por los promedios de cada cluster: el de mayor `low_stock_frac`
+  es "crítico", de los que quedan el de mayor `scan_count` es "rotación rápida", y el último es
+  "stock estable".
+- **Resultado con el dataset actual** (1.900 SKUs, mejor de 10 reinicios, inercia = 2.360,9):
+  **stock estable** (1.630 SKUs, 85,8 %) con `avg_quantity` = 28,76 y `low_stock_frac` = 0,003;
+  **crítico** (258 SKUs, 13,6 %) con `avg_quantity` = 3,33 y `low_stock_frac` = 0,811; y
+  **rotación rápida** (solo 12 SKUs, 0,6 %) con `scan_count` = 78,58 en promedio — muy por
+  encima del promedio general de 5,26 scans por SKU.
+- **Funciones reutilizables** (por ejemplo, para el dashboard): `agregar_por_sku`, `kmeans`,
+  `caracterizar_clusters` y `etiquetar_clusters`.
+- **Pruebas:** `python -m unittest tests.test_mapreduce_algorithm -v`
 
 La Task 3 mide el **tamaño del shuffle** (lo que viaja de los mappers a los reducers) del
 pipeline de la Task 2, con y sin combiner, a 1x, 2x y 4x datos; comprueba si crece de forma lineal
@@ -561,11 +610,90 @@ y lo extrapola a 10x, que después se contrasta con una corrida real a 10x.
   `clasificar_crecimiento` y `extrapolar`.
 - **Pruebas:** `python -m unittest tests.test_cost_analysis -v` (36 pruebas).
 
+La Task 4 simula en Python los dos jobs de MapReduce que construyen el grafo de movimientos
+(el de la Unit 3) y mide dos cosas de cada uno: la **replication rate** (r) y el **tamaño del
+reducer** (q) de la clave más cargada (hot key).
+
+- **Job 1 (aristas):** el Map emite `(robot_id, (stream_seq, bin_location, quantity,
+  is_low_stock))` y el Reduce ordena por `stream_seq` y cuenta los pares de bins
+  consecutivos. Da las mismas 3.954 aristas que `DTMCConstruction.py`.
+- **Job 2 (resumen por bin):** a partir de las aristas calcula `out_move_count`,
+  `in_move_count`, `net_flow`, `avg_quantity` y `low_stock_frac` por bin (100 bins).
+- **Replication rate:** Job 1 tiene r = 1,00, porque cada scan emite una sola tupla. Job 2
+  tiene r = 2,00, porque cada arista se emite dos veces, una por cada bin extremo.
+- **Hot key y q:** en Job 1 es `robot_3` con q = 543 scans. En Job 2 es `bin_1` con
+  q = 200 registros.
+- **Efecto del número de reducers (Job 1, particionado `hash(robot_id) % R`):**
+
+  | R | Carga máx. del reducer | % de los scans | Veces q |
+  | --- | --- | --- | --- |
+  | 1 | 10.000 | 100,0 % | 18,42x |
+  | 2 | 5.025 | 50,2 % | 9,25x |
+  | 4 | 2.990 | 29,9 % | 5,51x |
+  | 8 | 1.542 | 15,4 % | 2,84x |
+
+- **Lectura del resultado:** subir R reparte la carga, pero nunca baja de q = 543, porque
+  todos los registros de un mismo robot deben ir al mismo reducer. Con pocas claves
+  (20 robots) y R chico, además, varias claves comparten reducer: con R = 8 el reducer más
+  cargado no tiene a `robot_3`, sino a `robot_19`, `robot_11` y `robot_2` juntos (1.542
+  registros), mucho más que q.
+- **Tests:** `python -m unittest tests.test_reducer_size_replication -v` (9 pruebas).
+
+
+La Task 5 (S13 — Scaling on Balanced Keys) corre el pipeline de la Task 1 (agrupar los
+scans de cada robot por `stream_seq` y contar movimientos consecutivos entre bins) con
+P = 1, 2, 4, 8 workers sobre 2 tamaños de dataset, y mide el tiempo real (wall-clock) para
+calcular el speedup `S_P = T_1/T_P` y la eficiencia `E_P = S_P/P`.
+
+- **Partición por localidad de datos, no por pickling:** la primera versión reparta los
+  scans pasándolos como argumento a los workers (o haciendo que cada uno releyera el
+  dataset completo); las dos dieron tiempos **peores** con más workers, en cualquier
+  tamaño de datos — mover o releer los datos cuesta más que contarlos. La solución: el
+  dataset se parte una sola vez en 8 archivos (shards) por `hash(robot_id) % 8` — las
+  mismas claves balanceadas que pide la tarea —, y cada worker lee **solo** sus propios
+  shards del disco.
+- **Pool "tibio", no uno nuevo por corrida:** levantar un `multiprocessing.Pool` en Windows
+  arranca procesos de Python desde cero y cuesta cientos de milisegundos por worker — más
+  que todo este pipeline tan liviano. Por eso se mide aparte el costo de arranque (una sola
+  vez, informativo) y el tiempo de "estado estable" (el mínimo de varias corridas
+  reutilizando el mismo Pool ya arrancado); el speedup y la eficiencia se calculan sobre el
+  estado estable, la comparación justa entre P=1 y P>1.
+- **Resultado con el dataset actual** (máquina de 4 núcleos lógicos; P>4 sobresuscribe la
+  CPU):
+
+  | Tamaño | P | tiempo estable (s) | speedup | eficiencia |
+  | --- | ---: | ---: | ---: | ---: |
+  | 1x (10.000 scans) | 1 | 0,065 | 1,00 | 100 % |
+  | 1x | 2 | 0,054 | 1,19 | 59,5 % |
+  | 1x | 4 | 0,045 | 1,45 | 36,3 % |
+  | 1x | 8 | 0,051 | 1,27 | 15,8 % |
+  | 20x (200.000 scans) | 1 | 1,400 | 1,00 | 100 % |
+  | 20x | 2 | 0,813 | 1,72 | 86,2 % |
+  | 20x | 4 | 0,660 | 2,12 | 53,0 % |
+  | 20x | 8 | 0,879 | 1,59 | 19,9 % |
+
+- **Dónde cae la eficiencia:** el speedup sube hasta P=4 y **cae** en P=8 en los dos
+  tamaños — esta máquina solo tiene 4 núcleos físicos, así que P=8 reparte el trabajo
+  entre más procesos de los que la CPU puede correr a la vez (sobresuscripción). También
+  se ve que la eficiencia es mejor con más datos (20x) que con menos (1x) en cada P: el
+  costo fijo de repartir y combinar el trabajo pesa menos cuando hay más cómputo real que
+  amortizarlo (ninguna corrida llega al 100 % de eficiencia en P>1 porque ese costo fijo
+  nunca desaparece del todo).
+- **Funciones reutilizables** (por ejemplo, para el dashboard): `escribir_shards`,
+  `mapper_shards`, `medir_con_pool` y `experimento`.
+- **Pruebas:** `python -m unittest tests.test_parallel_efficiency -v`
+
+
+<a id="tareas-unit-5"></a>
 **Unit 5**
 
 | Tarea | Archivo | Comando |
 | --- | --- | --- |
 | Task 1 — Distance Measures | `unit5/DistanceMeasures.py` | `python unit5/DistanceMeasures.py` |
+| Task 2 — Cosine LSH with Random Hyperplanes | `unit5/CosineLSH.py` | `python unit5/CosineLSH.py` |
+| Task 3 — Shingling: Anchor-based Shingles | `unit5/AnchorShingles.py` | `python unit5/AnchorShingles.py` |
+| Task 4 — MinHash + Banding: Threshold Design | `unit5/MinHashBanding.py` | `python unit5/MinHashBanding.py` |
+| Task 5 — Comparación de vecinos | `unit5/NeighborComparison.py` | `python unit5/NeighborComparison.py` |
 
 La Task 1 compara **Jaccard, coseno, L1 y L2** (y la similitud LCS) sobre 1.000 chunks de robot con
 clusters plantados, representados como conjunto y como vector, y revisa si las distancias se
@@ -649,9 +777,133 @@ concentran.
   `medir_pares`, `similitud_lcs`, `correlaciones` y `ejecutar`.
 - **Pruebas:** `python -m unittest tests.test_distance_measures -v` (43 pruebas).
 
+La Task 2 arma **firmas de hiperplano aleatorio** para buscar tramos de robot (robot
+chunks) parecidos sin comparar cada par contra todos los demas.
+
+- **Los vectores:** un tramo (chunk) son `LONGITUD_CHUNK` = 8 scans consecutivos de un
+  mismo robot (1.239 chunks con el dataset actual — la tarea pide >= 1.000). El vector
+  de un chunk es su participación por bin (cuenta del bin / 8) más `avg_quantity` y
+  `low_stock_frac` del tramo, estandarizados (z-score) sobre todos los chunks — 102
+  dimensiones en total. Esta parte replica lo que pide la Task 1 de esta unidad, para
+  que esta tarea no dependa de que ya esté en el repo.
+- **La firma:** con n hiperplanos aleatorios (cada coordenada ~ N(0,1)), el bit i de la
+  firma es 1 si el vector queda del lado positivo del hiperplano i. Para dos vectores
+  cualquiera, la probabilidad de que un hiperplano los separe es exactamente
+  `θ/180` (θ = ángulo real entre ellos, en grados); por eso la fracción de bits donde
+  coinciden sus firmas estima `1 - θ/180`.
+- **Verificación con el dataset actual** (1.000 pares al azar, n = 16/32/64/128): el
+  error promedio entre la fracción empírica y la teórica baja de forma monótona con n
+  — 0,1045 / 0,0680 / 0,0415 / 0,0299 — como predice la teoría (la varianza de la
+  fracción de bits coincidentes baja como `1/n`).
+- **Indice por bandas:** con n=128 (el más largo de los 4), la firma se parte en 16
+  bandas de 8 bits; dos chunks son candidatos si coinciden EXACTO en al menos una
+  banda. Para 50 consultas al azar se compara el top-5 por LSH (coseno exacto solo
+  sobre los candidatos) contra el top-5 por fuerza bruta (coseno exacto sobre los
+  1.238 chunks restantes).
+- **Resultado:** recall@5 = 94,4 % en promedio, examinando 381,5 candidatos de 1.238
+  en promedio — un 69,2 % menos comparaciones que la fuerza bruta, con una pérdida de
+  precisión chica.
+- **Funciones reutilizables** (por ejemplo, para el dashboard): `cargar_tramos_y_vectores`,
+  `firma`, `construir_indice_bandas` y `experimento_recall`.
+- **Pruebas:** `python -m unittest tests.test_cosine_lsh -v`
+
+La Task 3 compara dos formas de armar el conjunto de shingles de la `bin_sequence` de un chunk,
+con el mismo k: **consecutivos** (un shingle empieza en cada posición) y **anclados** (un shingle
+empieza solo donde hay un ancla y toma ese token más los k-1 siguientes). Las anclas son los 5
+bins con mayor PageRank de la Unit 3 (`unit3/PageRank.py`, d = 0,85): `bin_1` a `bin_5`.
+
+- **Chunks:** 1.000 chunks sintéticos en 10 clusters plantados (cada uno sigue una plantilla de
+  barrido por pasillos, con ruido y semilla fija). Con ellos se mide la separación entre clusters.
+  También se mide el tamaño del conjunto sobre los 1.239 chunks reales de `unit5/CosineLSH.py`.
+- **Métricas:** shingles distintos por chunk, chunks que quedan vacíos, Jaccard medio dentro y entre
+  clusters, AUC y precisión@5 de los vecinos por Jaccard.
+- **Resultado con k = 3:** el conjunto anclado es mucho más chico (2,1 contra 26,5 shingles por
+  chunk plantado; 1,9 contra 6,0 en chunks reales), pero pierde separación: AUC 0,668 contra 0,999
+  y precisión@5 de 0,448 contra 1,000.
+- **Lectura:** un chunk sin ningún ancla queda sin shingles (190 de 1.000 plantados, 109 de 1.239
+  reales con k = 3) y no se puede comparar. Las anclas ahorran memoria, pero solo sirven si los
+  patrones que se quieren distinguir pasan por los bins más visitados.
+- **Tests:** `python -m unittest tests.test_anchor_shingles -v` (8 pruebas).
+
+La Task 4 encuentra pares de chunks parecidos sin comparar los 499.500 pares. El **Map**
+calcula la firma MinHash de 100 valores de cada chunk (shingles k = 3) y emite sus `b` bandas;
+el **Reduce** agrupa por banda y los chunks que caen en el mismo cubo son pares candidatos. Corre
+con un Pool de 2 procesos, como el runner de `unit4/ParallelEfficiency.py`.
+
+- **Elección de (b, r), con b·r = 100:** falsos negativos en s = 0,8 ≤ 1 %, probabilidad de ser
+  candidato en s = 0,6 ≥ 95 %, y entre las que cumplen, la de r más grande (menos candidatos
+  falsos). Resultado: **b = 25, r = 4** (umbral aprox. 0,447; falsos negativos en s = 0,8:
+  0,00019 %; P(s = 0,6) = 96,9 %).
+- **Datos:** 1.000 chunks sintéticos en 10 clusters plantados, cada chunk con su propio nivel de
+  ruido; 22.994 pares con s ≥ 0,6 y 10.689 con s ≥ 0,8 (verdad de referencia por fuerza bruta).
+- **Resultado:** 37.771 pares candidatos de 499.500 (7,56 % de las comparaciones), recall 0,993
+  y precisión 0,604 sobre los pares con s ≥ 0,6; 0 % de falsos negativos en s ≥ 0,8.
+- **Teoría contra empírico:** la fracción de pares que resultan candidatos por rango de
+  similitud coincide con la curva 1 − (1 − s^r)^b (por ejemplo, 0,872 contra 0,879 teórico en
+  s de 0,5 a 0,6).
+- **Lectura de la precisión:** la mayoría de los candidatos "falsos" tienen s entre 0,2 y 0,6;
+  se descartan al calcular el Jaccard exacto solo sobre los candidatos.
+- **Alternativa:** (b = 20, r = 5) también cumple falsos negativos ≤ 1 %, con menos candidatos
+  (6,4 %) y recall 0,968, pero en s = 0,6 exacto solo garantiza 80 %.
+- **Tests:** `python -m unittest tests.test_minhash_banding -v` (12 pruebas).
+
+La Task 5 compara vecinos de los **mismos 1.000 chunks** de `data/chunks.json`, sin regenerarlos.
+MinHash usa shingles consecutivos de 3 bins, 100 hashes y 25 bandas de 4 filas; coseno usa
+128 hiperplanos, 16 bandas de 8 bits y el vector de 101 dimensiones (100 bins y
+`avg_quantity` estandarizado, sin `low_stock_frac`). Una variante usa solo los 100 bins.
+LCS se calcula únicamente sobre la unión de candidatos MinHash y coseno de 101 dimensiones.
+Se ordena por similitud exacta y, ante empates, por `chunk_id`.
+
+- **Candidatos insuficientes:** 227 chunks tienen menos de cinco candidatos MinHash: 100,
+  36, 40, 31 y 20 tienen respectivamente 0, 1, 2, 3 y 4. Por decisión explícita, se
+  guardan de cero a cinco vecinos, sin completar con chunks fuera del índice.
+  En `data/chunks_neighbors.json` se incluyen las firmas y los vectores originales.
+- **50 consultas** sin reemplazo (semilla 42): overlap@5 Jaccard–coseno **0,108**,
+  Jaccard–LCS **0,500**, coseno–LCS **0,200**; coseno–coseno solo bins **0,136**.
+  Precisión@5 frente al cluster plantado: Jaccard **0,856**, coseno **0,992**,
+  LCS **1,000** y coseno solo bins **1,000**. El denominador es siempre cinco:
+  las posiciones faltantes cuentan como no acertadas; no es la precisión condicionada
+  a los vecinos disponibles.
+- **Desacuerdos:** por consulta, en promedio 2,36 vecinos Jaccard no fueron candidatos
+  de coseno y 3,32 vecinos coseno no fueron candidatos MinHash. Por ejemplo, en
+  `chunk_163` el overlap Jaccard–coseno es 0; cuatro vecinos Jaccard no son candidatos
+  coseno y los cinco vecinos coseno no son candidatos MinHash. Los métodos miden
+  propiedades distintas (shingles, ángulo o subsecuencia); además, la cantidad
+  estandarizada influye en el coseno de 101 dimensiones y cambia tanto los candidatos
+  como el orden frente a la variante solo bins.
+- **Validación de (25, 4) en `chunks.json`:** 10.435 candidatos de 499.500 pares;
+  802 pares tienen Jaccard ≥ 0,6 y se recuperan 794: precisión 0,0761 y recall 0,9900.
+  Hay 91 pares con s ≥ 0,8 y ningún falso negativo en ellos. No son los resultados
+  de la Task 4, que usa otro generador de chunks.
+- **Prueba de resultado:** por consulta se compara la media de diferencias absolutas de
+  `low_stock_frac` con cinco vecinos contra la media de 200 sorteos de cinco chunks al
+  azar (semilla 43, sin la consulta y sin reemplazo dentro de cada sorteo). La diferencia
+  pareada es vecinos menos azar; el error estándar es la desviación muestral de esas
+  diferencias dividida por √n. Solo entran consultas con cinco vecinos:
+
+  | Método | n | Vecinos | Azar | Diferencia | Error estándar | Vecinos más cerca |
+  | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+  | Jaccard | 41 | 0,07049 | 0,07087 | −0,00038 | 0,00359 | 43,9 % |
+  | Coseno 101 | 50 | 0,04908 | 0,06945 | −0,02036 | 0,00394 | 80,0 % |
+  | LCS | 50 | 0,06616 | 0,06945 | −0,00328 | 0,00243 | 54,0 % |
+  | Coseno solo bins | 50 | 0,06784 | 0,06945 | −0,00161 | 0,00293 | 56,0 % |
+
+  Para Jaccard, LCS y solo bins no se observa una diferencia clara frente a su error
+  estándar; esto es compatible con que el stock dependa del SKU y no del patrón de bins,
+  no demuestra ausencia de efecto. Coseno 101 sí presenta una diferencia observada:
+  conserva `avg_quantity`, relacionada con la definición de bajo stock, por lo que
+  no demuestra que la ruta prediga stock y puede haber información indirecta del
+  resultado. Las consultas se solapan en vecinos: el error estándar es descriptivo,
+  no una garantía de independencia ni una prueba causal.
+- **Funciones:** `IndiceVecinos`, `vecinos_top5`, `analizar`, `validar_br_en_chunks`
+  y `guardar_vecinos`. Para regenerar solo el derivado:
+  `python -c "from unit5.NeighborComparison import guardar_vecinos; guardar_vecinos()"`.
+- **Pruebas:** `python -m unittest discover -s tests`.
+
 
 ## Ejecutar el dashboard
 
+<a id="dashboard-unit-1"></a>
 Dashboard de la Unit 1 (Panel A, Panel B y Panel C):
 
 ```bash
@@ -667,6 +919,7 @@ muestra los SKUs cuyo último scan está en bajo stock (SKU, bin y cantidad), or
 urgencia (menor cantidad primero y, a igual cantidad, el scan más reciente). Además permite
 consultar el historial de un SKU con el índice de hash universal de la Task 3.
 
+<a id="dashboard-unit-2"></a>
 Dashboard de la Unit 2 (Panel A, Panel B y Panel C completos):
 
 ```bash
@@ -680,6 +933,7 @@ de hash, el error relativo en cada punto y la memoria que usa. El Panel C es un 
 alertas de bajo stock en vivo, ordenado por urgencia, con un slider para moverse por el stream,
 más las métricas F0/F1/F2 (Task 5) y el top 10 de bins con más tráfico, calculados sobre los mismos scans que muestra el slider.
 
+<a id="dashboard-unit-3"></a>
 Dashboard de la Unit 3 (Panel A y Panel D):
 
 ```bash
@@ -695,11 +949,56 @@ contra el ranking por conteo crudo de scans por bin: métricas de convergencia y
 gráfico de todos los bins (peso por conteo contra peso por PageRank, coloreado por bajo stock) y una
 tabla completa con filtro de bins sobre la tasa global de bajo stock.
 
-Selector que reúne los tres dashboards en un solo lugar, con un menú en la barra lateral:
+<a id="dashboard-unit-4"></a>
+Dashboard de la Unit 4 (Panel E y Panel F):
+
+```bash
+streamlit run dashboard_unit4.py
+```
+
+El Panel E mide speedup y eficiencia con 1, 2, 4 y 8 workers sobre 1x y 20x datos
+repetidos; compara el shuffle con y sin combiner en registros o KiB sobre 1x, 2x y 4x
+datos generados. Son experimentos distintos. La primera medición puede tardar y se
+guarda en caché; los tiempos dependen del equipo. El benchmark se ejecuta en un
+subproceso para aislar los workers en Windows.
+
+El Panel F ordena bins por movimientos entrantes y superpone la fracción de bajo stock
+al llegar. La tabla incluye todos los bins cuya fracción supera la tasa global de scans
+y el cluster más frecuente entre sus scans en bajo stock. El cluster es de los SKU,
+no del bin; los empates se muestran juntos. El primer scan de cada robot no es una
+llegada, y las fracciones por nodo están redondeadas a cuatro decimales.
+
+<a id="dashboard-unit-5"></a>
+Dashboard de la Unit 5 (Panel I y Panel J):
+
+```bash
+streamlit run dashboard_unit5.py
+```
+
+El Panel I permite elegir un `chunk_id`, ver su secuencia y comparar hasta cinco vecinos
+por MinHash/Jaccard, coseno de 101 dimensiones y LCS sobre la unión de candidatos. Muestra
+scores, cluster, bins compartidos, candidatos examinados, ahorro y overlap@5. Si hay menos
+de cinco candidatos se muestra un aviso y no se completan con otros chunks.
+
+El Panel J muestra las opciones de bandas, la curva teórica y los resultados empíricos del
+conjunto propio de Task 4; además valida el umbral sobre `chunks.json` y presenta la prueba
+pareada de bajo stock, incluida la variante de coseno solo bins. Los dos conjuntos se
+identifican por separado. La primera ejecución puede tardar; los índices y resultados se
+guardan en caché, invalidada al cambiar el contenido de `chunks.json`. Los paneles existentes
+se conservan; G y H no están implementados en el repositorio.
+
+<a id="selector-de-dashboards"></a>
+Selector que reúne los cinco dashboards en un solo lugar, con un menú en la barra lateral:
 
 ```bash
 streamlit run main.py
 ```
+
+## Trazabilidad
+
+- [Unit 4: dashboard y pruebas](TRAZABILIDAD_UNIT4.md)
+- [Unit 5: Tasks 5 y 6](docs/TRAZABILIDAD_UNIT5.md)
+- [Integración de Units 4 y 5](docs/INTEGRACION_UNIT4_UNIT5.md)
 
 ## Informe
 
@@ -709,32 +1008,41 @@ comparación teórica vs. empírica, capturas del dashboard y conclusiones)*
 ## Estado del proyecto
 
 - [x] Generador de datos
-- [ ] Unit 1 — tareas
+- [X] Unit 1 — tareas
   - [x] Task 1 — Big Data Context
   - [x] Task 2 — Randomized Algorithm
   - [x] Task 3 — Universal Hashing
   - [x] Task 4 — Hash Table Operations
   - [x] Task 5 — Probability Analysis
-  - [ ] Task 6 - Dashboard
-- [ ] Unit 2 — tareas
+  - [X] Task 6 - Dashboard
+- [X] Unit 2 — tareas
   - [x] Task 1 — Stream Model & Query Design
   - [x] Task 2 — Bloom Filter
   - [x] Task 3 — Stream Sampling
   - [x] Task 4 — Distinct Count
   - [x] Task 5 — Frequency Moments
   - [x] Task 6 - Dashboard
-- [ ] Unit 3 — tareas
+- [X] Unit 3 — tareas
   - [x] Task 1 — DTMC Construction & State Classification
   - [x] Task 2 — Stationary Distribution
   - [x] Task 3 — PageRank
   - [x] Task 4 — Random Walk
   - [x] Task 5 — Randomized 2-SAT
-  - [ ] Task 6 - Dashboard
-- [ ] Unit 4 — tareas
+  - [X] Task 6 - Dashboard
+- [x] Unit 4 — tareas
   - [x] Task 1 — MapReduce Pipeline
+  - [x] Task 2 — MapReduce Algorithm
   - [x] Task 3 — Cost Analysis
-- [ ] Unit 5 — tareas
+  - [x] Task 4 — Reducer Size & Replication Rate
+  - [x] Task 5 — Parallel Efficiency
+  - [x] Task 6 — Dashboard
+- [x] Unit 5 — tareas
   - [x] Task 1 — Distance Measures
+  - [x] Task 2 — Cosine LSH with Random Hyperplanes
+  - [x] Task 3 — Shingling: Anchor-based Shingles
+  - [x] Task 4 — MinHash + Banding: Threshold Design
+  - [x] Task 5 — Comparación de vecinos
+  - [x] Task 6 — Dashboard
 - [ ] Dashboards
   - [x] Unit 1 — Panel A
   - [x] Unit 1 — Panel B
@@ -743,5 +1051,7 @@ comparación teórica vs. empírica, capturas del dashboard y conclusiones)*
   - [x] Unit 2 — Panel C
   - [x] Unit 3 — Panel A
   - [x] Unit 3 — Panel D
+  - [x] Unit 4 — Panel E y Panel F
+  - [x] Unit 5 — Panel I y Panel J
   - [x] Selector `main.py`
 - [ ] Informe
