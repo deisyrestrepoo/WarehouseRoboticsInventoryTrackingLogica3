@@ -470,8 +470,6 @@ fuertemente conexas). Cada bin candidato `b` aporta dos variables: `R_b` (se des
 - **Pruebas:** `python -m unittest tests.test_randomized_2sat -v`
 
 
-*(pendiente — comandos de las demás tareas de `unit3/`)*
-
 <a id="tareas-unit-4"></a>
 **Unit 4**
 
@@ -684,9 +682,6 @@ calcular el speedup `S_P = T_1/T_P` y la eficiencia `E_P = S_P/P`.
 - **Funciones reutilizables** (por ejemplo, para el dashboard): `escribir_shards`,
   `mapper_shards`, `medir_con_pool` y `experimento`.
 - **Pruebas:** `python -m unittest tests.test_parallel_efficiency -v`
-
-
-*(pendiente — comandos de las demás tareas de `unit4/`)*
 
 
 <a id="tareas-unit-5"></a>
@@ -1048,7 +1043,7 @@ comparación teórica vs. empírica, capturas del dashboard y conclusiones)*
   - [x] Task 4 — MinHash + Banding: Threshold Design
   - [x] Task 5 — Comparación de vecinos
   - [x] Task 6 — Dashboard
-- [x] Dashboards
+- [ ] Dashboards
   - [x] Unit 1 — Panel A
   - [x] Unit 1 — Panel B
   - [x] Unit 1 — Panel C
